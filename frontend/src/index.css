@@ -1,0 +1,182 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Instrument+Serif:ital@0;1&family=Outfit:wght@300;400;500;600;700;800&display=swap');
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
+
+/* Theme Definitions */
+:root {
+  /* Default: Pinterest Cream & Warm Terracotta */
+  --bg-gradient: linear-gradient(135deg, #fdfbf7 0%, #f5efe6 100%);
+  --panel-bg: rgba(255, 255, 255, 0.75);
+  --panel-border: rgba(194, 65, 12, 0.15);
+  --text-main: #2d2a26;
+  --text-muted: #6e675f;
+  --accent: #c2410c; /* Terracotta */
+  --accent-hover: #ea580c;
+  --card-blur: blur(10px);
+  --card-shadow: 0 20px 40px -15px rgba(120, 53, 4, 0.08);
+  --avatar-border: #c2410c;
+  --input-bg: #ffffff;
+  --heading-font: 'DM Serif Display', serif;
+}
+
+.theme-classic {
+  /* Classic: Warm Charcoal (Midnight Cozy) */
+  --bg-gradient: linear-gradient(135deg, #18181b 0%, #09090b 100%);
+  --panel-bg: rgba(30, 30, 36, 0.75);
+  --panel-border: rgba(255, 255, 255, 0.08);
+  --text-main: #f4f4f5;
+  --text-muted: #a1a1aa;
+  --accent: #d97706; /* Warm Gold */
+  --accent-hover: #f59e0b;
+  --card-blur: blur(12px);
+  --card-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  --avatar-border: #d97706;
+  --input-bg: #121214;
+  --heading-font: 'DM Serif Display', serif;
+}
+
+.theme-cyberpunk {
+  /* Pastel Lavender & Lilac */
+  --bg-gradient: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);
+  --panel-bg: rgba(255, 255, 255, 0.8);
+  --panel-border: rgba(168, 85, 247, 0.2);
+  --text-main: #3b0764;
+  --text-muted: #701a75;
+  --accent: #a855f7; /* Lilac Purple */
+  --accent-hover: #c084fc;
+  --card-blur: blur(10px);
+  --card-shadow: 0 15px 35px rgba(168, 85, 247, 0.05);
+  --avatar-border: #a855f7;
+  --input-bg: #ffffff;
+  --heading-font: 'DM Serif Display', serif;
+}
+
+.theme-forest {
+  /* Sage Green & Forest Eco */
+  --bg-gradient: linear-gradient(135deg, #f0f4f1 0%, #e1ebe4 100%);
+  --panel-bg: rgba(255, 255, 255, 0.8);
+  --panel-border: rgba(20, 83, 45, 0.15);
+  --text-main: #14532d;
+  --text-muted: #3f624c;
+  --accent: #15803d; /* Forest Green */
+  --accent-hover: #16a34a;
+  --card-blur: blur(8px);
+  --card-shadow: 0 20px 40px rgba(20, 83, 45, 0.04);
+  --avatar-border: #15803d;
+  --input-bg: #ffffff;
+  --heading-font: 'DM Serif Display', serif;
+}
+
+body {
+  background: var(--bg-gradient);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: cover;
+  min-height: 100vh;
+  color: var(--text-main);
+  font-family: 'Outfit', sans-serif;
+  transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+  overflow-x: hidden;
+}
+
+/* Warm display serif class */
+.serif-heading {
+  font-family: var(--heading-font), serif;
+}
+
+/* Cozy panel layout */
+.glass-panel {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: var(--card-blur);
+  -webkit-backdrop-filter: var(--card-blur);
+  box-shadow: var(--card-shadow);
+  border-radius: 2rem; /* Cozy extra rounded */
+  transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--accent);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-hover);
+}
+
+/* Status colors */
+.status-active { background-color: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.4); }
+.status-away { background-color: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.4); }
+.status-dnd { background-color: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.4); }
+
+/* Soft animations */
+.hover-scale {
+  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.3s ease;
+}
+.hover-scale:hover {
+  transform: translateY(-2px) scale(1.01);
+}
+
+/* Shake Animation */
+.shake {
+  animation: shake 0.82s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+@keyframes shake {
+  10%, 90% { transform: translate3d(-1px, 0, 0); }
+  20%, 80% { transform: translate3d(2px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+  40%, 60% { transform: translate3d(4px, 0, 0); }
+}
+
+/* Fix autofill input background colors */
+input:-webkit-autofill,
+input:-webkit-autofill:hover, 
+input:-webkit-autofill:focus, 
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Pinterest-style dotted grid wallpaper for chat feed */
+.chat-wallpaper {
+  background-image: radial-gradient(var(--accent) 0.8px, transparent 0.8px),
+                    radial-gradient(var(--accent) 0.8px, transparent 0.8px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+  opacity: 0.12; /* Subtle presence */
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Calling Ringing animations */
+@keyframes ringPulse {
+  0% { transform: scale(0.95); opacity: 0.3; }
+  50% { transform: scale(1.15); opacity: 0.5; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+
+.ring-pulse-1 {
+  animation: ringPulse 2s infinite ease-out;
+}
+
+.ring-pulse-2 {
+  animation: ringPulse 2s infinite ease-out 1s;
+}

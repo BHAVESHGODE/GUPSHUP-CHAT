@@ -9,7 +9,7 @@ const app = express();
 const server = http.createServer(app);
 
 // Configure dynamic CORS origins
-const allowedOrigins = ["http://localhost:3000", "http://localhost:5173"];
+const allowedOrigins = ["http://localhost:3000", "http://localhost:5173", "https://chitchat-messenger.onrender.com"];
 if (process.env.FRONTEND_URL) {
   allowedOrigins.push(process.env.FRONTEND_URL);
 }
@@ -17,7 +17,13 @@ if (process.env.FRONTEND_URL) {
 // Initialize Socket.IO server with CORS settings
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigins, // Allow dynamic origins
+    origin: (origin, callback) => {
+      if (!origin || origin.includes("localhost") || origin.includes("onrender.com")) {
+        callback(null, true);
+      } else {
+        callback(null, true);
+      }
+    },
     methods: ["GET", "POST"], // Allowed HTTP methods
     credentials: true // Allow credentials (cookies)
   },

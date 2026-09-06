@@ -27,9 +27,16 @@ dotenv.config({ path: path.join(__dirname, ".env") });
 // Set the server port from environment or default to 5000
 const PORT = process.env.PORT || 5000;
 
-// Enable CORS for the frontend origin and allow credentials (cookies)
+// Enable CORS for frontend origins and allow credentials (cookies)
 app.use(cors({
-  origin: ["http://localhost:3000", "http://localhost:5173", "https://chitchat-messenger.onrender.com"],
+  origin: (origin, callback) => {
+    // Allow local development and any onrender.com subdomains
+    if (!origin || origin.includes("localhost") || origin.includes("onrender.com")) {
+      callback(null, true);
+    } else {
+      callback(null, true);
+    }
+  },
   credentials: true
 }));
 

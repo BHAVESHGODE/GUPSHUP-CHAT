@@ -6,46 +6,55 @@ import useListenMessages from "../../hooks/useListenMessages";
 import useConversation from "../../zustand/useConversation";
 import Avatar from "../Avatar";
 
-const Messages = ({ isPartnerTyping }) => {
+const Messages = ({ isPartnerTyping, onOpenLightbox }) => {
   const { messages, messageSearchQuery, selectedConversation } = useConversation();
-  const { loading } = useGetMessages(); // Fetches messages on selectedConversation change and returns loading state
-  useListenMessages(); // Listens for real-time messages
+  const { loading } = useGetMessages();
+  useListenMessages();
 
-  const lastMessageRef = useRef();
+  const containerRef = useRef(null);
 
-  // Scroll to bottom when messages or typing changes
+  const scrollToBottom = () => {
+    if (containerRef.current) {
+      containerRef.current.scrollTop = containerRef.current.scrollHeight;
+    }
+  };
+
   useEffect(() => {
-    setTimeout(() => {
-      lastMessageRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, 50);
-  }, [messages, isPartnerTyping]);
+    scrollToBottom();
+    const t1 = setTimeout(scrollToBottom, 50);
+    const t2 = setTimeout(scrollToBottom, 200);
+    const t3 = setTimeout(scrollToBottom, 500);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
+  }, [messages, isPartnerTyping, selectedConversation]);
 
   const filteredMessages = (messages || []).filter((msg) =>
-    msg.message.toLowerCase().includes((messageSearchQuery || "").toLowerCase())
+    (msg.message || "").toLowerCase().includes((messageSearchQuery || "").toLowerCase()) ||
+    (msg.fileName || "").toLowerCase().includes((messageSearchQuery || "").toLowerCase())
   );
 
   return (
-    <div className="flex-1 overflow-y-auto relative py-4 px-4 min-h-0">
-      {/* Pinterest-style dotted grid wallpaper */}
+    <div ref={containerRef} className="flex-1 overflow-y-auto relative z-0 py-4 px-4 min-h-0 scroll-smooth">
+      {/* Dotted grid wallpaper */}
       <div className="chat-wallpaper" />
 
       {/* Messages Feed Content */}
-      <div className="relative z-10 space-y-2">
+      <div className="relative z-0 space-y-2">
         {loading && [...Array(3)].map((_, idx) => <MessageSkeleton key={idx} />)}
 
         {!loading && filteredMessages.length > 0 &&
-          filteredMessages.map((message, idx) => {
-            const isLast = idx === filteredMessages.length - 1;
-            return (
-              <div key={message._id} ref={isLast ? lastMessageRef : null}>
-                <Message message={message} />
-              </div>
-            );
-          })}
+          filteredMessages.map((message) => (
+            <div key={message._id}>
+              <Message message={message} onOpenLightbox={onOpenLightbox} />
+            </div>
+          ))}
 
         {/* Typing Bubble */}
         {!loading && isPartnerTyping && (
-          <div className="chat chat-start my-2" ref={lastMessageRef}>
+          <div className="chat chat-start my-2">
             <div className="chat-image avatar">
               <Avatar
                 src={selectedConversation?.profilePic}
@@ -53,10 +62,11 @@ const Messages = ({ isPartnerTyping }) => {
                 className="w-8 h-8"
               />
             </div>
-            <div className="chat-bubble bg-black/20 border border-white/5 px-4 py-2.5 text-white flex items-center gap-1.5 rounded-2xl">
-              <span className="w-2 h-2 bg-purple-400 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
-              <span className="w-2 h-2 bg-purple-400 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
-              <span className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"></span>
+            <div className="chat-bubble bg-white/5 backdrop-blur-md border border-white/10 text-gray-400 rounded-2xl rounded-tl-sm px-4 py-2 text-xs flex items-center gap-1">
+              <span>typing</span>
+              <span className="animate-bounce">.</span>
+              <span className="animate-bounce delay-100">.</span>
+              <span className="animate-bounce delay-200">.</span>
             </div>
           </div>
         )}
@@ -70,27 +80,5 @@ const Messages = ({ isPartnerTyping }) => {
     </div>
   );
 };
+
 export default Messages;
-
-// STARTER CODE SNIPPET
-// import Message from "./Message";
-
-// const Messages = () => {
-// 	return (
-// 		<div className='px-4 flex-1 overflow-auto'>
-// 			<Message />
-// 			<Message />
-// 			<Message />
-// 			<Message />
-// 			<Message />
-// 			<Message />
-// 			<Message />
-// 			<Message />
-// 			<Message />
-// 			<Message />
-// 			<Message />
-// 			<Message />
-// 		</div>
-// 	);
-// };
-// export default Messages;

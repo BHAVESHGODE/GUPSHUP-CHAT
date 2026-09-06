@@ -19,10 +19,54 @@ const messageSchema = new mongoose.Schema(
     // Message content
     message: {
       type: String,
-      required: true,
+      default: "",
     },
     // Message read status
     isRead: {
+      type: Boolean,
+      default: false,
+    },
+    // Media attachment fields
+    fileUrl: {
+      type: String,
+      default: "",
+    },
+    fileType: {
+      type: String,
+      default: "", // "image", "video", "audio", "document"
+    },
+    fileName: {
+      type: String,
+      default: "",
+    },
+    fileSize: {
+      type: Number,
+      default: 0,
+    },
+    // Emoji reactions array
+    reactions: [
+      {
+        userId: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "User",
+        },
+        emoji: {
+          type: String,
+        },
+      },
+    ],
+    // Quoted reply reference
+    replyTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Message",
+      default: null,
+    },
+    // Edit & delete flags
+    isEdited: {
+      type: Boolean,
+      default: false,
+    },
+    isDeleted: {
       type: Boolean,
       default: false,
     },

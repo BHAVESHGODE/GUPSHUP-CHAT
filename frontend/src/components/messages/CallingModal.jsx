@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useCall } from "../../context/CallContext";
-import { FaPhone, FaPhoneSlash, FaMicrophone, FaMicrophoneSlash, FaVideo, FaVideoSlash } from "react-icons/fa";
+import { FaPhone, FaPhoneSlash, FaMicrophone, FaMicrophoneSlash, FaVideo, FaVideoSlash, FaDesktop, FaStopCircle } from "react-icons/fa";
 import Avatar from "../Avatar";
 
 const CallingModal = () => {
@@ -11,6 +11,8 @@ const CallingModal = () => {
     callType,
     localStream,
     remoteStream,
+    isScreenSharing,
+    toggleScreenShare,
     acceptCall,
     declineCall,
     endCall,
@@ -62,7 +64,7 @@ const CallingModal = () => {
     if (localStream) {
       const audioTrack = localStream.getAudioTracks()[0];
       if (audioTrack) {
-        audioTrack.enabled = isMuted; // Toggle track
+        audioTrack.enabled = isMuted;
         setIsMuted(!isMuted);
       }
     }
@@ -72,7 +74,7 @@ const CallingModal = () => {
     if (localStream) {
       const videoTrack = localStream.getVideoTracks()[0];
       if (videoTrack) {
-        videoTrack.enabled = isVideoOff; // Toggle track
+        videoTrack.enabled = isVideoOff;
         setIsVideoOff(!isVideoOff);
       }
     }
@@ -164,6 +166,7 @@ const CallingModal = () => {
               <h3 className="serif-heading text-xl font-normal">{targetUser.fullName}</h3>
               <p className="text-xs text-emerald-400 font-semibold tracking-wider mt-0.5">
                 Connected • {formatDuration(duration)}
+                {isScreenSharing && <span className="ml-2 text-purple-300 animate-pulse">● Screen Sharing</span>}
               </p>
 
               {/* Video call feeds layout */}
@@ -214,6 +217,18 @@ const CallingModal = () => {
                 >
                   {isMuted ? <FaMicrophoneSlash className="text-lg" /> : <FaMicrophone className="text-lg" />}
                 </button>
+
+                {callType === "video" && (
+                  <button
+                    onClick={toggleScreenShare}
+                    className={`p-3.5 rounded-full transition-all border ${
+                      isScreenSharing ? "bg-purple-600 border-purple-400 text-white animate-pulse" : "bg-white/10 border-white/10 hover:bg-white/20"
+                    }`}
+                    title={isScreenSharing ? "Stop Screen Share" : "Share Screen"}
+                  >
+                    {isScreenSharing ? <FaStopCircle className="text-lg" /> : <FaDesktop className="text-lg" />}
+                  </button>
+                )}
 
                 <button
                   onClick={endCall}

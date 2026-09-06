@@ -9,11 +9,11 @@ const SearchInput = () => {
       <input
         type="text"
         placeholder="Search users..."
-        className="w-full pl-9 pr-3 py-2 text-sm bg-[var(--input-bg)] border border-[var(--panel-border)] rounded-full text-[var(--text-main)] placeholder-slate-400 focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] transition-all shadow-inner"
+        className="w-full pl-9 pr-3 py-2 text-sm rounded-full bg-[var(--panel-bg)] text-[color:var(--text-main)] placeholder:text-[color:var(--text-muted)] border border-[color:var(--panel-border)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] transition-all shadow-inner backdrop-blur-sm"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
       />
-      <IoSearchSharp className="absolute left-3 top-2.5 w-4 h-4 text-[var(--text-muted)]" />
+      <IoSearchSharp className="absolute left-3 top-2.5 w-4 h-4 text-[color:var(--text-muted)]" />
     </div>
   );
 };

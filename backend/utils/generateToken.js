@@ -3,17 +3,17 @@ import jwt from "jsonwebtoken";
 
 // Generate JWT token and set it as an HTTP-only cookie in the response
 const generateTokenAndSetCookie = (userId, res) => {
-  // Create a JWT token with userId as payload, expires in 15 days
+  // Create a JWT token with userId as payload, expires in 7 days
   const token = jwt.sign({ userId }, process.env.JWT_SECRET, {
-    expiresIn: "15d",
+    expiresIn: "7d",
   });
 
   // Set the token as a cookie named 'jwt' with security options
   res.cookie("jwt", token, {
-    maxAge: 15 * 24 * 60 * 60 * 1000, // 15 days in milliseconds
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in milliseconds
     httpOnly: true, // Prevent client-side JS access
-    sameSite: "strict", // Only send cookie for same-site requests
-    secure: process.env.NODE_ENV !== "development", // Use secure cookies in production
+    sameSite: "lax", // Allow cookie on same-site + top-level navigations (works over plain HTTP localhost)
+    secure: process.env.NODE_ENV === "production", // Secure cookies only over HTTPS in production
   });
 };
 

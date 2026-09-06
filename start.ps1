@@ -1,5 +1,5 @@
-# ChitChat Express Startup Script
-Write-Host "Starting ChitChat Express Application..." -ForegroundColor Green
+# GuppShup Chat Startup Script
+Write-Host "Starting GuppShup Chat Application..." -ForegroundColor Green
 
 # Check if .env file exists in backend
 if (!(Test-Path "backend\.env")) {

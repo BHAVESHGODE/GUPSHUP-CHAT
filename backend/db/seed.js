@@ -65,6 +65,17 @@ const seedUsers = [
 
 export const seedDatabase = async () => {
   try {
+    // Backfill: give every old user without email a deterministic email so new required field passes
+    const missingEmail = await User.find({ $or: [{ email: { $exists: false } }, { email: null }, { email: "" }] });
+    for (const u of missingEmail) {
+      const base = (u.username || u.fullName || "user").toLowerCase().replace(/[^a-z0-9]+/g, "");
+      u.email = `${base || "user"}${u._id.toString().slice(-4)}@example.com`;
+      try {
+        await u.save();
+      } catch {}
+    }
+    if (missingEmail.length) console.log(`Backfilled email for ${missingEmail.length} old users`);
+
     // Delete any users who were seeded previously (usernames ending in digits) to clean up broken URLs
     await User.deleteMany({ username: /[a-z]+\d+$/ });
 
@@ -86,6 +97,7 @@ export const seedDatabase = async () => {
         return {
           fullName: user.fullName,
           username,
+          email: `${username}@example.com`,
           password: defaultPassword,
           gender: user.gender,
           profilePic,

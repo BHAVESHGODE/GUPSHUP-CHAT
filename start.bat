@@ -1,5 +1,5 @@
 @echo off
-echo Starting ChitChat Express Application...
+echo Starting GuppShup Chat Application...
 
 if not exist "backend\.env" (
     echo Warning: backend\.env file not found. Please create it with your environment variables.

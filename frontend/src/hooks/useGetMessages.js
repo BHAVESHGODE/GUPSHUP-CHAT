@@ -21,7 +21,13 @@ const useGetMessages = () => {
       }
     };
 
-    if (selectedConversation?._id) getMessages();
+    // Fetch history for everything (incl. stateful 1-on-1 AI).
+    // Only the stateless Group AI sandbox has no server history.
+    if (selectedConversation?._id && selectedConversation._id !== "guppshup_ai_bot") {
+      getMessages();
+    } else if (selectedConversation?._id === "guppshup_ai_bot") {
+      setMessages([]);
+    }
   }, [selectedConversation?._id, setMessages]);
 
   return { messages, loading };

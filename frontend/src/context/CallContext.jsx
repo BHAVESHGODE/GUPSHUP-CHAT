@@ -2,10 +2,24 @@ import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { useSocketContext } from "./SocketContext";
 import { useAuthContext } from "./AuthContext";
 import toast from "react-hot-toast";
+import useConversation from "../zustand/useConversation";
 
 const CallContext = createContext();
 
 export const useCall = () => useContext(CallContext);
+
+// Log a call event to the backend
+const logCallEvent = async (callerId, receiverId, callType, status, duration = 0) => {
+  try {
+    await fetch(`/api/messages/call/${receiverId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ callType, status, duration }),
+    }).catch(() => {});
+  } catch {
+    // Silently fail — logging should never block the UI
+  }
+};
 
 export const CallProvider = ({ children }) => {
   const { socket } = useSocketContext();
@@ -15,37 +29,61 @@ export const CallProvider = ({ children }) => {
   const [callerInfo, setCallerInfo] = useState(null);
   const [receiverInfo, setReceiverInfo] = useState(null);
   const [callType, setCallType] = useState("audio"); // audio, video
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
 
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
 
   const peerConnection = useRef(null);
   const localStreamRef = useRef(null);
+  const screenTrackRef = useRef(null);
   const pendingCandidates = useRef([]);
   const pendingSignal = useRef(null);
+  const pendingTimeoutRef = useRef(null);
 
   const iceServers = {
     iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
       { urls: "stun:stun1.l.google.com:19302" },
-    ]
+      { urls: "stun:stun2.l.google.com:19302" },
+      { urls: "stun:stun3.l.google.com:19302" },
+      { urls: "stun:stun4.l.google.com:19302" },
+      { urls: "stun:stun.ekiga.net" },
+    ],
+    iceCandidatePoolSize: 10,
   };
+
 
   useEffect(() => {
     if (!socket) return;
 
     // Listen for incoming call
-    socket.on("callUser", ({ signal, from }) => {
-      console.log(`[WebRTC] Received callUser event from ${from.username}. Signal type: ${signal.type}`);
+    socket.on("callUser", ({ signal, fromUserId }) => {
+      const conversations = useConversation.getState().conversations;
+      const caller = conversations.find(c => c._id === fromUserId) || { _id: fromUserId, fullName: "Unknown User" };
+      console.log(`[WebRTC] Received callUser event from ${caller.fullName}. Signal type: ${signal.type}`);
       if (callStatus !== "idle") {
-        console.log(`[WebRTC] Busy, auto-declining call from ${from.username}`);
-        socket.emit("declineCall", { to: from._id });
+        console.log(`[WebRTC] Busy, auto-declining call from ${caller.fullName}`);
+        socket.emit("declineCall", { to: fromUserId });
+        logCallEvent(fromUserId, authUser._id, signal.type, "missed", 0);
         return;
       }
       setCallStatus("receiving");
-      setCallerInfo(from);
+      setCallerInfo(caller);
       setCallType(signal.type);
       pendingSignal.current = signal.sdp;
+      callStartRef.current = Date.now();
+      callDurationRef.current = 0;
+      // Auto-decline after 30 seconds if not answered
+      const timeoutId = setTimeout(() => {
+        if (callStatus === "receiving") {
+          socket.emit("declineCall", { to: fromUserId });
+          logCallEvent(fromUserId, authUser._id, signal.type, "missed", 0);
+          toast.error("Call timed out — no answer");
+          cleanupCallState();
+        }
+      }, 30000);
+      pendingTimeoutRef.current = timeoutId;
     });
 
     // Listen for accepted call
@@ -56,7 +94,6 @@ export const CallProvider = ({ children }) => {
         if (peerConnection.current) {
           await peerConnection.current.setRemoteDescription(new RTCSessionDescription(signal));
           console.log("[WebRTC] Remote session description set successfully");
-          // Apply any buffered ICE candidates
           while (pendingCandidates.current.length > 0) {
             const cand = pendingCandidates.current.shift();
             await peerConnection.current.addIceCandidate(new RTCIceCandidate(cand));
@@ -121,33 +158,45 @@ export const CallProvider = ({ children }) => {
       const pc = new RTCPeerConnection(iceServers);
       peerConnection.current = pc;
 
-      // Add local stream tracks to WebRTC
+      pc.oniceconnectionstatechange = () => {
+        console.log(`[WebRTC ICE State]: ${pc.iceConnectionState}`);
+        if (pc.iceConnectionState === "failed") {
+          console.warn("[WebRTC] ICE Connection failed. Attempting ICE restart...");
+          pc.restartIce();
+        } else if (pc.iceConnectionState === "disconnected") {
+          console.warn("[WebRTC] ICE Connection disconnected");
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        console.log(`[WebRTC Peer Connection State]: ${pc.connectionState}`);
+        if (pc.connectionState === "failed") {
+          toast.error("Call connection degraded or lost");
+        }
+      };
+
       stream.getTracks().forEach((track) => {
         pc.addTrack(track, stream);
       });
 
-      // Handle remote stream tracks
       pc.ontrack = (event) => {
         if (event.streams && event.streams[0]) {
           setRemoteStream(event.streams[0]);
         }
       };
 
-      // Handle ICE candidates
       pc.onicecandidate = (event) => {
         if (event.candidate && socket) {
           socket.emit("iceCandidate", { to: targetUser._id, candidate: event.candidate });
         }
       };
 
-      // Create Offer
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
       socket.emit("callUser", {
         userToCall: targetUser._id,
         signalData: { sdp: offer, type },
-        from: authUser,
       });
 
     } catch (err) {
@@ -160,7 +209,14 @@ export const CallProvider = ({ children }) => {
   const acceptCall = async () => {
     try {
       if (!callerInfo || !pendingSignal.current) return;
+      if (pendingTimeoutRef.current) clearTimeout(pendingTimeoutRef.current);
+      const startedAt = callStartRef.current || Date.now();
+      callDurationRef.current = 0;
       setCallStatus("connected");
+      // Track duration while connected
+      const interval = setInterval(() => {
+        callDurationRef.current = Math.floor((Date.now() - startedAt) / 1000);
+      }, 1000);
 
       const constraints = {
         audio: true,
@@ -173,6 +229,22 @@ export const CallProvider = ({ children }) => {
 
       const pc = new RTCPeerConnection(iceServers);
       peerConnection.current = pc;
+      pc._durationInterval = interval;
+
+      pc.oniceconnectionstatechange = () => {
+        console.log(`[WebRTC ICE State]: ${pc.iceConnectionState}`);
+        if (pc.iceConnectionState === "failed") {
+          console.warn("[WebRTC] ICE Connection failed. Attempting ICE restart...");
+          pc.restartIce();
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        console.log(`[WebRTC Peer Connection State]: ${pc.connectionState}`);
+        if (pc.connectionState === "failed") {
+          toast.error("Call connection degraded or lost");
+        }
+      };
 
       stream.getTracks().forEach((track) => {
         pc.addTrack(track, stream);
@@ -190,10 +262,8 @@ export const CallProvider = ({ children }) => {
         }
       };
 
-      // Set Remote Description (offer)
       await pc.setRemoteDescription(new RTCSessionDescription(pendingSignal.current));
 
-      // Create Answer
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
 
@@ -202,7 +272,6 @@ export const CallProvider = ({ children }) => {
         signal: answer,
       });
 
-      // Apply any buffered ICE candidates
       while (pendingCandidates.current.length > 0) {
         const cand = pendingCandidates.current.shift();
         await pc.addIceCandidate(new RTCIceCandidate(cand));
@@ -215,10 +284,61 @@ export const CallProvider = ({ children }) => {
     }
   };
 
+  // Screen Sharing Toggle
+  const toggleScreenShare = async () => {
+    if (!peerConnection.current || callStatus !== "connected") return;
+
+    try {
+      if (!isScreenSharing) {
+        const displayStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        const screenTrack = displayStream.getVideoTracks()[0];
+        screenTrackRef.current = screenTrack;
+
+        const sender = peerConnection.current.getSenders().find((s) => s.track && s.track.kind === "video");
+        if (sender) {
+          await sender.replaceTrack(screenTrack);
+        }
+
+        setIsScreenSharing(true);
+        toast.success("Screen sharing started");
+
+        // Revert when user stops sharing via browser bar
+        screenTrack.onended = () => {
+          stopScreenShare();
+        };
+      } else {
+        stopScreenShare();
+      }
+    } catch (err) {
+      console.error("Screen share error:", err);
+      toast.error("Could not share screen");
+    }
+  };
+
+  const stopScreenShare = async () => {
+    if (screenTrackRef.current) {
+      screenTrackRef.current.stop();
+      screenTrackRef.current = null;
+    }
+
+    if (peerConnection.current && localStreamRef.current) {
+      const cameraTrack = localStreamRef.current.getVideoTracks()[0];
+      const sender = peerConnection.current.getSenders().find((s) => s.track && s.track.kind === "video");
+      if (sender && cameraTrack) {
+        await sender.replaceTrack(cameraTrack);
+      }
+    }
+
+    setIsScreenSharing(false);
+    toast.success("Stopped screen sharing");
+  };
+
   const endCall = () => {
     const targetId = callerInfo?._id || receiverInfo?._id;
+    const duration = callDurationRef.current;
     if (socket && targetId) {
       socket.emit("endCall", { to: targetId });
+      logCallEvent(authUser._id, targetId, callType, "completed", duration);
     }
     cleanupCallState();
   };
@@ -226,27 +346,39 @@ export const CallProvider = ({ children }) => {
   const declineCall = () => {
     if (socket && callerInfo) {
       socket.emit("declineCall", { to: callerInfo._id });
+      logCallEvent(authUser._id, callerInfo._id, callType, "declined", 0);
     }
     cleanupCallState();
   };
+
+  // Track call duration
+  const callDurationRef = useRef(0);
+  const callStartRef = useRef(null);
 
   const cleanupCallState = () => {
     setCallStatus("idle");
     setCallerInfo(null);
     setReceiverInfo(null);
     setRemoteStream(null);
+    setIsScreenSharing(false);
     pendingSignal.current = null;
     pendingCandidates.current = [];
 
-    // Stop all media tracks
+    if (screenTrackRef.current) {
+      screenTrackRef.current.stop();
+      screenTrackRef.current = null;
+    }
+
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((track) => track.stop());
       localStreamRef.current = null;
     }
     setLocalStream(null);
 
-    // Close RTCPeerConnection
     if (peerConnection.current) {
+      if (peerConnection.current._durationInterval) {
+        clearInterval(peerConnection.current._durationInterval);
+      }
       peerConnection.current.close();
       peerConnection.current = null;
     }
@@ -261,6 +393,8 @@ export const CallProvider = ({ children }) => {
         callType,
         localStream,
         remoteStream,
+        isScreenSharing,
+        toggleScreenShare,
         initiateCall,
         acceptCall,
         declineCall,

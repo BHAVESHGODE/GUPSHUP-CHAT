@@ -11,15 +11,23 @@ const protectRoute = async (req, res, next) => {
       return res.status(401).json({ error: "Unauthorized - No Token Provided" });
     }
 
-    // Verify token using secret
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {
+      res.clearCookie("jwt");
+      return res.status(401).json({ error: "Unauthorized - Invalid Token" });
+    }
+
     if (!decoded) {
+      res.clearCookie("jwt");
       return res.status(401).json({ error: "Unauthorized - Invalid Token" });
     }
 
     // Find user by decoded userId, exclude password
-    const user = await User.findById(decoded.userId).select("-password");
+    const user = await User.findById(decoded.userId).select("-password -resetPasswordToken -resetPasswordExpires");
     if (!user) {
+      res.clearCookie("jwt");
       return res.status(404).json({ error: "User not found" });
     }
 

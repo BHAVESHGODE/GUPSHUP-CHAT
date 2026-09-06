@@ -17,9 +17,14 @@ export const AuthContextProvider = ({ children }) => {
     JSON.parse(localStorage.getItem("chat-user")) || null
   );
 
-  // Provide authUser and setAuthUser to all child components
+  const handleSessionExpired = () => {
+    localStorage.removeItem("chat-user");
+    setAuthUser(null);
+  };
+
+  // Provide authUser, setAuthUser, and handleSessionExpired to all child components
   return (
-    <AuthContext.Provider value={{ authUser, setAuthUser }}>
+    <AuthContext.Provider value={{ authUser, setAuthUser, handleSessionExpired }}>
       {children}
     </AuthContext.Provider>
   );

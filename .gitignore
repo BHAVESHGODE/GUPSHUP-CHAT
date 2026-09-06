@@ -6,13 +6,20 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+
+# Environment & Config
 .env
+backend/.env
 node_modules
 
+# Local DB & Test Scripts
+db_data/
+test_runner.js
+test_webrtc_calls.js
+
+# Build and OS files
 dist-ssr
 *.local
-backend/.env
-# Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea

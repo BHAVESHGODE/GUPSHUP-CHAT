@@ -1,5 +1,7 @@
 import bcrypt from "bcryptjs";
 import User from "../models/user.model.js";
+import Message from "../models/message.model.js";
+import Conversation from "../models/conversation.model.js";
 
 // 5 Cozy Local SVG Data URIs for offline avatar support
 const localAvatars = [
@@ -65,21 +67,17 @@ const seedUsers = [
 
 export const seedDatabase = async () => {
   try {
-    // Delete any users who were seeded previously (usernames ending in digits) to clean up broken URLs
-    await User.deleteMany({ username: /[a-z]+\d+$/ });
-
-    const count = await User.countDocuments();
-    // If the database has fewer than 10 users, seed 50 new ones
-    if (count < 10) {
-      console.log("Seeding database with 50 realistic Indian users using local SVG Data URIs...");
+    const userCount = await User.countDocuments();
+    
+    // Seed users if less than 50
+    if (userCount < 50) {
+      console.log("Seeding database with 50 realistic Indian users...");
       const salt = await bcrypt.genSalt(10);
       const defaultPassword = await bcrypt.hash("password123", salt);
 
       const usersToInsert = seedUsers.map((user, idx) => {
         const username = user.fullName.toLowerCase().replace(/\s+/g, "") + idx;
         const profilePic = localAvatars[idx % localAvatars.length];
-
-        // Distribute statuses
         const statuses = ["Active", "Away", "Do Not Disturb"];
         const status = statuses[idx % statuses.length];
 
@@ -95,11 +93,74 @@ export const seedDatabase = async () => {
       });
 
       await User.insertMany(usersToInsert);
-      console.log("Successfully seeded 50 realistic Indian users into MongoDB!");
+      console.log("Successfully seeded 50 users!");
+    }
+
+    // Now seed sample conversations and message histories between main users
+    const msgCount = await Message.countDocuments();
+    if (msgCount < 5) {
+      console.log("Seeding sample chat histories and conversations between users...");
+      
+      const aarav = await User.findOne({ username: /aaravsharma/i });
+      const saanvi = await User.findOne({ username: /saanvipatel/i });
+      const kabir = await User.findOne({ username: /kabirsingh/i });
+      const aanya = await User.findOne({ username: /aanyaverma/i });
+
+      if (aarav && saanvi) {
+        await seedThread(aarav._id, saanvi._id, [
+          { sender: aarav._id, text: "Hey Saanvi! Did you get a chance to check out the new chat interface?" },
+          { sender: saanvi._id, text: "Hi Aarav! Yes, the glassmorphism theme and custom avatars look incredible! ✨" },
+          { sender: aarav._id, text: "Awesome! Let's test the audio/video call feature when you have a moment." },
+          { sender: saanvi._id, text: "Sounds great! Ready whenever you are 🚀" }
+        ]);
+      }
+
+      if (aarav && kabir) {
+        await seedThread(aarav._id, kabir._id, [
+          { sender: kabir._id, text: "Yo Aarav! Up for a quick gaming session tonight? 🎮" },
+          { sender: aarav._id, text: "Hey Kabir! Definitely, just finishing up a code deployment." },
+          { sender: kabir._id, text: "Sweet! Ping me when you're online." }
+        ]);
+      }
+
+      if (aarav && aanya) {
+        await seedThread(aarav._id, aanya._id, [
+          { sender: aanya._id, text: "Hey Aarav, check out this tech article on modern UI design! 📚" },
+          { sender: aarav._id, text: "Thanks Aanya! Checking it out now." }
+        ]);
+      }
+
+      console.log("Successfully seeded realistic sample chat conversations!");
     } else {
-      console.log(`Database already has ${count} users. Seeding skipped.`);
+      console.log(`Database already has ${userCount} users & ${msgCount} messages.`);
     }
   } catch (error) {
     console.error("Error seeding database:", error.message);
   }
 };
+
+async function seedThread(u1Id, u2Id, messagesList) {
+  let conversation = await Conversation.findOne({
+    participants: { $all: [u1Id, u2Id] },
+  });
+
+  if (!conversation) {
+    conversation = await Conversation.create({
+      participants: [u1Id, u2Id],
+      messages: [],
+    });
+  }
+
+  for (const m of messagesList) {
+    const receiverId = m.sender.toString() === u1Id.toString() ? u2Id : u1Id;
+    const newMsg = await Message.create({
+      senderId: m.sender,
+      receiverId: receiverId,
+      message: m.text,
+      isRead: true,
+      createdAt: new Date(),
+    });
+    conversation.messages.push(newMsg._id);
+  }
+  await conversation.save();
+}

@@ -1,12 +1,7 @@
-const CACHE_NAME = "guppshup-v1";
+const CACHE_NAME = "guppshup-v3";
 const urlsToCache = ["/", "/index.html"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(urlsToCache);
-    })
-  );
   self.skipWaiting();
 });
 
@@ -26,13 +21,48 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  // Only cache GET requests for static assets
+  // Ignore non-GET and API requests
   if (event.request.method !== "GET" || event.request.url.includes("/api/")) {
     return;
   }
+
+  const isHtml =
+    event.request.mode === "navigate" ||
+    (event.request.headers.get("accept") && event.request.headers.get("accept").includes("text/html"));
+  const isCodeAsset =
+    event.request.url.includes("/assets/") ||
+    event.request.url.endsWith(".js") ||
+    event.request.url.endsWith(".css");
+
+  // Network-First for HTML navigation and JS/CSS assets
+  if (isHtml || isCodeAsset) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const responseClone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-First for media/other assets
   event.respondWith(
     caches.match(event.request).then((response) => {
-      return response || fetch(event.request);
+      return (
+        response ||
+        fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
+          }
+          return networkResponse;
+        })
+      );
     })
   );
 });
